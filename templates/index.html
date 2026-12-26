@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes, viewport-fit=cover" />
+  <meta name="theme-color" content="#4f46e5" />
+  <title>RxSuite — Prescription Assistant</title>
+  <link rel="stylesheet" href="/static/css/app.css?v=19" />
+</head>
+<body>
+  <div id="app">
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-mark">R</span>
+        <div class="brand-text">
+          <strong>RxSuite</strong>
+          <span>Standalone prescription tool</span>
+        </div>
+      </div>
+      <nav class="main-tabs" role="tablist">
+        <button type="button" class="tab active" data-view="rx">Rx</button>
+        <button type="button" class="tab" data-view="hw">Handwriting</button>
+        <button type="button" class="tab" data-view="pharmacy">Pharmacy</button>
+        <button type="button" class="tab" data-view="diseases">Disease presets</button>
+        <button type="button" class="tab" data-view="history">History</button>
+        <button type="button" class="tab" data-view="editor">Template editor</button>
+      </nav>
+      <div class="header-right">
+        <span class="mode-chip" id="modeChip">✏️ Write</span>
+        <button type="button" class="icon-btn" id="btnSettings" title="Settings">⚙</button>
+        <span class="header-status" id="statusDot" title="Server status">●</span>
+      </div>
+    </header>
+
+    <main id="view-rx" class="view active">
+      <div class="rx-workspace">
+        <div class="template-stage-wrap" id="stageWrap">
+          <div id="templateStage" class="template-stage">
+            <img id="templateImg" alt="Prescription template" draggable="false" />
+            <div id="fieldsLayer" class="fields-layer"></div>
+            <canvas id="inkCanvas" class="ink-canvas" aria-hidden="true"></canvas>
+          </div>
+          <div class="zoom-controls" id="zoomControls" aria-label="Zoom prescription">
+            <button type="button" class="zoom-btn" id="btnZoomOut" title="Zoom out">−</button>
+            <button type="button" class="zoom-label" id="zoomLabel" title="Reset 100%">100%</button>
+            <button type="button" class="zoom-btn" id="btnZoomIn" title="Zoom in">+</button>
+          </div>
+          <div id="noTemplate" class="empty-state">
+            <div class="empty-card">
+              <div class="empty-icon">📋</div>
+              <h2>No prescription template</h2>
+              <p>Open <strong>Template editor</strong>, upload a template image, draw and save fields, then return here.</p>
+            </div>
+          </div>
+        </div>
+
+        <aside id="sidePanel" class="side-panel">
+          <div class="panel-tabs">
+            <button type="button" class="ptab active" data-panel="suggest">Suggestions</button>
+            <button type="button" class="ptab" data-panel="preset">Presets</button>
+          </div>
+          <div id="panel-suggest" class="panel-body">
+            <input type="search" id="suggestSearch" placeholder="Search drug, disease, patient…" autocomplete="off" />
+            <ul id="suggestList" class="suggest-list"></ul>
+          </div>
+          <div id="panel-preset" class="panel-body hidden">
+            <p class="hint-sm">Selecting a preset fills diagnosis and related drugs into the fields.</p>
+            <ul id="presetList" class="suggest-list"></ul>
+          </div>
+        </aside>
+      </div>
+
+      <div id="fieldEditBar" class="write-bar">
+        <div class="write-bar-top">
+          <span class="write-field-tag" id="writeFieldTag">No field selected</span>
+          <span class="write-hint" id="recognizeStatus">Tap a field — drugs are typed LTR</span>
+          <div class="write-mode-ctrl" id="writeModeCtrl" aria-label="Recognition mode" role="group">
+            <button type="button" class="mode-lock-btn" id="btnModeNumbers" title="Recognize numbers only">123</button>
+            <button type="button" class="mode-lock-btn" id="btnModeLetters" title="Recognize letters only">Aa</button>
+          </div>
+          <div class="write-font-ctrl" id="writeFontCtrl" aria-label="Font size">
+            <button type="button" class="font-btn" id="btnFontDec" title="Smaller font">A−</button>
+            <span class="font-size-label" id="fontSizeLabel">—</span>
+            <button type="button" class="font-btn" id="btnFontInc" title="Larger font">A+</button>
+            <button type="button" class="font-reset-btn" id="btnFontReset" title="Reset font">↺</button>
+          </div>
+        </div>
+        <div id="candidateBar" class="candidate-bar hidden"></div>
+        <div class="write-row">
+          <input type="text" id="writeInput" dir="ltr" placeholder="Type drug names here…" autocomplete="off" enterkeyhint="done" spellcheck="false" />
+          <div class="write-actions">
+            <button type="button" class="btn sm" id="btnStartRecognize" title="Recognize now">🔍</button>
+            <button type="button" class="btn sm ghost" id="writeClear" title="Clear ink">🗑</button>
+            <button type="button" class="btn sm primary" id="writeDone" title="Done">✓</button>
+            <button type="button" class="btn sm ghost" id="writeCancel" title="Cancel">✕</button>
+          </div>
+        </div>
+      </div>
+
+      <footer class="rx-toolbar">
+        <button type="button" class="tool-btn active" id="btnWrite">
+          <span class="tool-icon">✏️</span><span class="tool-label">Write</span>
+        </button>
+        <button type="button" class="tool-btn" id="btnErase">
+          <span class="tool-icon">🧹</span><span class="tool-label">Eraser</span>
+        </button>
+        <button type="button" class="tool-btn" id="btnClearRx">
+          <span class="tool-icon">🗑</span><span class="tool-label">Clear all</span>
+        </button>
+        <button type="button" class="tool-btn" id="btnPreview">
+          <span class="tool-icon">👁</span><span class="tool-label">Preview</span>
+        </button>
+        <button type="button" class="tool-btn primary" id="btnSave">
+          <span class="tool-icon">💾</span><span class="tool-label">Save</span>
+        </button>
+        <button type="button" class="tool-btn" id="btnPrint">
+          <span class="tool-icon">🖨️</span><span class="tool-label">Print</span>
+        </button>
+      </footer>
+    </main>
+
+    
+    <main id="view-hw" class="view">
+      <div class="hw-layout">
+        <aside class="hw-sidebar form-card">
+          <h2 class="page-title">Personal handwriting profile</h2>
+          <p class="hint">Draw up to 20 samples per character/digit. Samples are used with the built-in archive for recognition on the Rx tab.</p>
+          <div class="char-section">
+            <h3 class="section-title">Uppercase</h3>
+            <div class="char-grid" id="gridUpper"></div>
+          </div>
+          <div class="char-section">
+            <h3 class="section-title">Lowercase</h3>
+            <div class="char-grid" id="gridLower"></div>
+          </div>
+          <div class="char-section">
+            <h3 class="section-title">Digits</h3>
+            <div class="char-grid digits" id="gridDigits"></div>
+          </div>
+          <div class="char-section">
+            <h3 class="section-title">Symbols (numbers)</h3>
+            <div class="char-grid digits" id="gridSymbols"></div>
+          </div>
+          <h3 class="section-title">Saved samples</h3>
+          <div id="samplesBrowser" class="samples-browser"></div>
+        </aside>
+        <section class="hw-canvas-area">
+          <div class="hw-canvas-card">
+            <div class="hw-canvas-head">
+              <div class="hw-selected">
+                <span class="hw-selected-label">Sample for</span>
+                <strong id="selectedCharLabel">—</strong>
+              </div>
+              <span class="sample-count" id="sampleCountLabel">0 / 20</span>
+            </div>
+            <div class="hw-canvas-frame">
+              <canvas id="hwTrainCanvas" width="560" height="360"></canvas>
+            </div>
+            <div class="hw-actions">
+              <button type="button" class="btn ghost" id="hwTrainClear">Clear</button>
+              <button type="button" class="btn primary" id="hwTrainSave" disabled>Add to profile</button>
+            </div>
+            <p class="hint">Optional recognition engine files (recommended):
+              <code>static/data/hw_cnn_weights.json</code> and
+              <code>static/data/handwriting_archive.json</code>
+              Copy these from your EvaCraft folder.</p>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <main id="view-pharmacy" class="view">
+      <div class="page-layout">
+        <aside class="form-card">
+          <h2 class="page-title">Add / edit drug</h2>
+          <form id="drugForm" class="stack-form">
+            <input type="hidden" id="drugId" value="" />
+            <label>Drug name *<input type="text" id="drugName" required placeholder="e.g. Amoxicillin" /></label>
+            <label>Form
+              <select id="drugType">
+                <option>Tab</option><option>Cap</option><option>Syr</option><option>Susp</option>
+                <option>Inj</option><option>Amp</option><option>Drop</option><option>Oint</option>
+                <option>Cream</option><option>Gel</option><option>Supp</option><option>Spray</option>
+                <option>Sol</option><option>Patch</option><option>Powder</option><option>Inhaler</option>
+              </select>
+            </label>
+            <label>Dose<input type="text" id="drugDosage" placeholder="500mg" /></label>
+            <div class="form-row">
+              <label>Qty × times
+                <div class="inline-pair">
+                  <input type="number" id="drugTimesLeft" min="1" max="20" value="1" />
+                  <span>×</span>
+                  <input type="number" id="drugTimesRight" min="1" max="20" value="3" />
+                </div>
+              </label>
+              <label>Time of day
+                <select id="drugTimeOfDay">
+                  <option>Morning</option><option>Noon</option><option>Evening</option>
+                  <option>Night</option><option>As needed</option>
+                </select>
+              </label>
+            </div>
+            <div class="form-row">
+              <label>Meal
+                <select id="drugMeal">
+                  <option value="">—</option>
+                  <option>Before meal</option>
+                  <option>After meal</option>
+                  <option>With meal</option>
+                </select>
+              </label>
+              <label>N<input type="number" id="drugN" min="1" max="100" value="1" /></label>
+            </div>
+            <label>Notes<input type="text" id="drugDetails" placeholder="Optional" /></label>
+            <div class="form-actions">
+              <button type="submit" class="btn primary" id="btnSaveDrug">Save drug</button>
+              <button type="button" class="btn ghost" id="btnResetDrug">New</button>
+            </div>
+          </form>
+        </aside>
+        <section class="list-card">
+          <div class="list-head">
+            <h2 class="page-title">Drug list</h2>
+            <input type="search" id="drugSearch" placeholder="Search…" />
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="drugsTable">
+              <thead>
+                <tr>
+                  <th>Name</th><th>Form</th><th>Dose</th><th>Schedule</th><th>Time</th><th></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <main id="view-diseases" class="view">
+      <div class="page-layout">
+        <aside class="form-card">
+          <h2 class="page-title">Disease presets</h2>
+          <form id="diseaseForm" class="stack-form">
+            <input type="hidden" id="diseaseId" value="" />
+            <label>Disease / diagnosis *<input type="text" id="diseaseName" required placeholder="e.g. URI / Pharyngitis" /></label>
+            <label>Drugs in this preset
+              <div class="chip-input-wrap">
+                <select id="diseaseDrugPick">
+                  <option value="">— Add from pharmacy —</option>
+                </select>
+                <button type="button" class="btn sm" id="btnAddDrugToPreset">+</button>
+              </div>
+            </label>
+            <ul id="presetDrugsList" class="chip-list"></ul>
+            <p class="hint-sm">Double-click a drug to edit its line text.</p>
+            <div class="form-actions">
+              <button type="submit" class="btn primary">Save preset</button>
+              <button type="button" class="btn ghost" id="btnResetDisease">New</button>
+            </div>
+          </form>
+        </aside>
+        <section class="list-card">
+          <div class="list-head">
+            <h2 class="page-title">Preset list</h2>
+            <input type="search" id="diseaseSearch" placeholder="Search…" />
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="diseasesTable">
+              <thead>
+                <tr><th>Disease</th><th>Drug count</th><th></th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <main id="view-history" class="view">
+      <div class="page-layout single">
+        <section class="list-card full">
+          <div class="list-head">
+            <h2 class="page-title">Prescription history</h2>
+            <input type="search" id="historySearch" placeholder="Search patient, diagnosis, date…" />
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="historyTable">
+              <thead>
+                <tr><th>Patient</th><th>Diagnosis</th><th>Date</th><th></th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <main id="view-editor" class="view">
+      <div class="editor-layout">
+        <aside class="editor-sidebar">
+          <h3 class="section-title">1. Template image</h3>
+          <label class="file-btn">
+            <input type="file" id="templateUpload" accept="image/*" hidden />
+            📷 Upload template image
+          </label>
+          <p class="hint">PNG or JPG. After upload, draw fields on the image and save.</p>
+
+          <h3 class="section-title">2. Fields</h3>
+          <p class="hint">Drag on the image to draw a rectangle, then choose the field name.</p>
+          <div id="fieldList" class="field-list"></div>
+
+          <div class="editor-actions">
+            <button type="button" class="btn primary" id="btnSaveFields">💾 Save all fields</button>
+            <button type="button" class="btn" id="btnEditSelectedField">✏️ Edit selected</button>
+            <button type="button" class="btn" id="btnFieldTest">🧪 Field Test</button>
+            <button type="button" class="btn ghost" id="btnClearFields">Clear all</button>
+          </div>
+          <p class="hint editor-toolbar-hint">Drag on image = new field · click = select · bottom-right = resize · center = move</p>
+
+          <h3 class="section-title">2b. Paper size (for exact-size printing)</h3>
+          <p class="hint">Enter the real, physical size of this prescription pad (mm). Without it, print falls back to A4 and will NOT be 1:1 with the real paper.</p>
+          <div class="paper-size-row">
+            <label>Width (mm)<input type="number" id="paperWidthMm" min="0" step="0.5" /></label>
+            <label>Height (mm)<input type="number" id="paperHeightMm" min="0" step="0.5" /></label>
+            <label>Margin (mm)<input type="number" id="paperMarginMm" min="0" step="0.5" /></label>
+          </div>
+          <button type="button" class="btn" id="btnSavePaperSize">💾 Save paper size</button>
+
+          <h3 class="section-title">3. Personal handwriting (optional)</h3>
+          <p class="hint">When enabled, print uses your handwriting samples instead of a computer font. Missing characters fall back to a normal font.</p>
+          <label class="hw-toggle-row">
+            <input type="checkbox" id="hwEnabled" />
+            Enable personal handwriting rendering
+          </label>
+          <div class="hw-settings-grid">
+            <label>Ink color<input type="color" id="hwInkColor" value="#1a1a1a" /></label>
+            <label>Stroke width<input type="number" id="hwStrokeWidth" min="1" max="8" step="0.1" value="2.2" /></label>
+            <label>Character spacing<input type="number" id="hwCharSpacing" min="0" max="1" step="0.01" value="0.12" /></label>
+            <label>Line height<input type="number" id="hwLineHeight" min="0.8" max="2.5" step="0.05" value="1.15" /></label>
+          </div>
+          <button type="button" class="btn sm" id="btnSaveHwSettings">Save handwriting settings</button>
+
+          <p class="hint" style="margin-top:14px">Write each character in the box below and save. Existing samples in the list can be deleted or replaced.</p>
+          <div class="hw-capture-row">
+            <input type="text" id="hwCharInput" maxlength="1" placeholder="Char" class="hw-char-input" />
+            <div class="hw-canvas-wrap">
+              <canvas id="hwCanvas" width="160" height="160"></canvas>
+            </div>
+          </div>
+          <div class="hw-capture-actions">
+            <button type="button" class="btn ghost sm" id="btnHwClear">Clear</button>
+            <button type="button" class="btn primary sm" id="btnHwSaveGlyph">Save character</button>
+          </div>
+          <div class="hw-glyph-head">
+            <span>Saved samples</span>
+            <span id="hwGlyphCount" class="hint-sm">0</span>
+          </div>
+          <ul id="hwGlyphList" class="chip-list hw-glyph-list"></ul>
+        </aside>
+
+        <section class="editor-canvas-area">
+          <div id="editorStageWrap" class="template-stage-wrap">
+            <div id="editorStage" class="template-stage editor-stage">
+              <img id="editorTemplateImg" alt="Template" draggable="false" />
+              <div id="editorFieldsLayer" class="fields-layer editor-fields-layer"></div>
+              <div id="editorNoTemplate" class="empty-state">
+                <div class="empty-card">
+                  <div class="empty-icon">🖼️</div>
+                  <h2>Upload a template image first</h2>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <div id="previewModal" class="modal hidden">
+      <div class="modal-backdrop" data-close="preview"></div>
+      <div class="modal-card wide">
+        <div class="modal-head">
+          <h3>Prescription preview</h3>
+          <button type="button" class="icon-btn" data-close="preview">✕</button>
+        </div>
+        <div class="modal-body center">
+          <img id="previewImg" alt="preview" />
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn" data-close="preview">Close</button>
+          <button type="button" class="btn primary" id="btnPrintFromPreview">Print</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="historyModal" class="modal hidden">
+      <div class="modal-backdrop" data-close="history"></div>
+      <div class="modal-card wide">
+        <div class="modal-head">
+          <h3 id="historyModalTitle">Rx</h3>
+          <button type="button" class="icon-btn" data-close="history">✕</button>
+        </div>
+        <div class="modal-body center">
+          <img id="historyImg" alt="history" />
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn" data-close="history">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="fieldNameModal" class="modal hidden">
+      <div class="modal-backdrop" data-close="fieldName"></div>
+      <div class="modal-card">
+        <div class="modal-head"><h3>Select field</h3></div>
+        <div class="modal-body">
+          <label>Field name
+            <select id="fieldNamePreset">
+              <option value="patient_name">patient_name</option>
+              <option value="age">age</option>
+              <option value="gender">gender</option>
+              <option value="date">date</option>
+              <option value="diagnosis">diagnosis</option>
+              <option value="bp">bp</option>
+              <option value="heart_rate">heart_rate</option>
+              <option value="temperature">temperature</option>
+              <option value="spo2">spo2</option>
+              <option value="drug_1">drug_1</option>
+              <option value="drug_2">drug_2</option>
+              <option value="drug_3">drug_3</option>
+              <option value="drug_4">drug_4</option>
+              <option value="drug_5">drug_5</option>
+              <option value="drug_6">drug_6</option>
+              <option value="drug_7">drug_7</option>
+              <option value="drug_8">drug_8</option>
+              <option value="drug_9">drug_9</option>
+              <option value="drug_10">drug_10</option>
+              <option value="drug_11">drug_11</option>
+              <option value="drug_12">drug_12</option>
+              <option value="drug_13">drug_13</option>
+              <option value="drug_14">drug_14</option>
+              <option value="drug_15">drug_15</option>
+              <option value="custom">custom…</option>
+            </select>
+          </label>
+          <label class="hidden" id="customFieldWrap">Custom name<input type="text" id="fieldNameCustom" /></label>
+          <label class="hw-toggle-row" style="margin:4px 0">
+            <input type="checkbox" id="fieldFontAuto" checked />
+            Auto (fit box height)
+          </label>
+          <label id="fieldFontSizeWrap" class="hidden">Manual font size (pt)
+            <input type="number" id="fieldFontSize" min="6" max="60" value="12" />
+          </label>
+          <label>Font family
+            <select id="fieldFontFamily">
+              <option value="Segoe UI">Segoe UI</option>
+              <option value="Arial">Arial</option>
+              <option value="Times New Roman">Times New Roman</option>
+              <option value="Courier New">Courier New</option>
+              <option value="Tahoma">Tahoma</option>
+              <option value="Georgia">Georgia</option>
+              <option value="Verdana">Verdana</option>
+              <option value="Comic Sans MS">Comic Sans MS</option>
+            </select>
+          </label>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn ghost" data-close="fieldName">Cancel</button>
+          <button type="button" class="btn primary" id="btnConfirmFieldName">Confirm</button>
+        </div>
+      </div>
+    </div>
+
+    
+    <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-backdrop" data-close="settings"></div>
+      <div class="modal-card">
+        <div class="modal-head"><strong>Settings</strong><button type="button" class="icon-btn" data-close="settings">✕</button></div>
+        <div class="modal-body">
+          <h4 style="margin:0 0 8px;font-size:14px">Prescription photos folder</h4>
+          <p class="hint-sm">Saved prescription photos are written to this folder on disk (never stored inside the database), and History previews read them from here.</p>
+          <label>Current folder
+            <input type="text" id="rxDirPath" readonly />
+          </label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+            <button type="button" class="btn primary" id="btnBrowseRxDir">📁 Choose Folder</button>
+            <button type="button" class="btn ghost" id="btnResetRxDir">Use default</button>
+          </div>
+          <p class="hint-sm" id="rxDirHint" style="display:none">The folder picker only works in the RxSuite desktop window, not a browser tab.</p>
+          <hr style="border:none;border-top:1px solid var(--border);margin:12px 0" />
+          <h4 style="margin:0 0 8px;font-size:14px">Backup</h4>
+          <p class="hint-sm">Automatic backup runs about once per hour while the app is open. You can also create a backup now.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+            <button type="button" class="btn primary" id="btnManualBackup">Backup now</button>
+            <button type="button" class="btn ghost" id="btnRefreshBackups">Refresh list</button>
+          </div>
+          <ul id="backupList" class="suggest-list" style="max-height:160px"></ul>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn ghost" data-close="settings">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status"></div>
+  </div>
+
+  <script src="/static/vendor/tesseract/tesseract.min.js"></script>
+  <script src="/static/js/recognizer.js?v=24"></script>
+  <script src="/static/js/app.js?v=23"></script>
+</body>
+</html>

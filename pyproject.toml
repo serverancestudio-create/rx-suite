@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rx-suite"
+version = "2.1.0"
+description = "Standalone prescription writing tool with offline handwriting recognition"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "RxSuite Contributors" }]
+keywords = ["prescription", "medical", "handwriting", "ocr", "desktop"]
+dependencies = [
+    "flask>=2.3,<4",
+    "sqlalchemy>=2.0,<3",
+    "pillow>=10.0,<12",
+    "pywebview>=5.0,<6",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0", "pyinstaller>=6.0"]
+build = ["pyinstaller>=6.0"]
+
+[project.scripts]
+rxsuite = "launcher:main"
+
+[tool.setuptools.packages.find]
+include = ["rxsuite*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
